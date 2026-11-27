@@ -46,7 +46,8 @@ Following the linked PyTorch-Ignite tutorial, we computed IS and FID from
 Inception-v3 features after PIL bilinear resizing to $299\times299$. FID
 compared \EvalCount{} generated images with the same number of held-out real
 images; IS used the generated images. FID was \FIDscore{} and IS was
-\ISscore{}. These estimates are sensitive to image count and preprocessing,
+\ISscore{}. Ignite's default FID uses 1,000-dimensional Inception logits;
+these estimates are sensitive to image count and preprocessing,
 so comparisons should use the same protocol.
 
 \begin{figure}[h]

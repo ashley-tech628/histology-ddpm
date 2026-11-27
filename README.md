@@ -1,6 +1,6 @@
 # Histopathology image generation with DDPM
 
-Homework 3 implementation. The **only** training data source is the assigned [Kaggle Histopathology collection](https://www.kaggle.com/datasets/rushilprajapati/data-final), described in the handout as 5,179 files. `download_data.py` downloads exactly `rushilprajapati/data-final`; the loader recursively finds image files, so Kaggle's directory nesting does not affect training. Data and outputs stay out of Git.
+Homework 3 implementation. The **only** training data source is the Histopathology class in the assigned [Kaggle dataset](https://www.kaggle.com/datasets/rushilprajapati/data-final), described in the handout as 5,179 files. The Kaggle dataset has six classes; the loader selects only paths within a `Histopathology` folder and refuses ambiguous multi-folder layouts. `download_data.py` downloads exactly `rushilprajapati/data-final` (the complete archive is about 2.5 GB). Data and outputs stay out of Git.
 
 ## DataHub / JupyterLab
 
@@ -25,7 +25,7 @@ Replace `OWNER` with the actual GitHub owner after repository creation. If `torc
 
 - Unconditional 64×64 RGB U-Net predicts Gaussian noise using 1,000-step DDPM training with a linear beta schedule. AdamW, learning rate 2e-4, gradient clipping 1.0, seed 42.
 - Deterministic DDIM sampling with 50 steps; `sample.py` saves each image and `samples_grid.png`.
-- Seeded 90/10 train/validation split. `evaluate.py` compares generated images with the held-out real set using the assigned [PyTorch-Ignite IS/FID tutorial](https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/). Both image sets are resized with PIL bilinear interpolation to 299×299. Use the same 512 real and generated images by default. Scores from small sets are noisy; report the sample count.
+- Seeded 90/10 train/validation split. `evaluate.py` compares generated images with the held-out real set using the assigned [PyTorch-Ignite IS/FID tutorial](https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/). Both image sets are resized with PIL bilinear interpolation to 299×299. Use the same 512 real and generated images by default. Ignite's default FID uses 1,000-dimensional Inception logits, so its values are not directly comparable to the common 2,048-dimensional FID implementation. Scores from small sets are noisy; report the sample count.
 - `runs/histology/losses.csv`, `loss_curve.png`, `samples_grid.png`, and `metrics.json` provide the requested evidence for the report. `report/make_results.py` inserts measured values into `report/report.tex`; it refuses to create a results file until all figures and metrics exist. Download the [official NeurIPS 2026 LaTeX style](https://www.overleaf.com/latex/templates/formatting-instructions-for-neurips-2026/bjdwqfdkyftc) as `report/neurips_2026.sty`, replace `Your Name`, then run `cd report && pdflatex report.tex` twice. Check that the resulting PDF is two pages and shorten prose if your figures cause overflow.
 
 Before a full run, check the pipeline with `python train.py --data data --out runs/smoke --epochs 1 --batch-size 2 --max-batches 1 --workers 0`. A smoke-run metric is **not** the final result. Do not use `--max-batches` for the report.

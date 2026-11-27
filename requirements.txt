@@ -1,6 +1,7 @@
 numpy>=1.24,<3
 Pillow>=10,<12
 matplotlib>=3.7,<4
+scipy>=1.11,<2
 kagglehub>=0.4.3,<2
 pytorch-ignite>=0.5,<1
 # Install torch and torchvision together using the command appropriate for DataHub.
