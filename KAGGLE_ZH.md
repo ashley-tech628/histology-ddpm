@@ -34,14 +34,21 @@ print('PyTorch:', torch.__version__, 'Torchvision:', torchvision.__version__)
 from pathlib import Path
 from ddpm.data import find_images
 
-data_root = Path('/kaggle/input/data-final')
-assert data_root.exists(), f'找不到 {data_root}，先查看上面打印的 Input folders'
+# Kaggle 的新旧 Notebook 布局可能分别使用 /kaggle/input/datasets/...
+# 或 /kaggle/input/...；按类别文件夹名称发现题目图片。
+class_folders = sorted(
+    p for p in Path('/kaggle/input').rglob('*')
+    if p.is_dir() and p.name.lower() == 'histopathology'
+)
+print('Histopathology folders:', class_folders)
+assert class_folders, '没有找到 Histopathology 文件夹；检查题目数据集是否已经添加到 Input'
+data_root = class_folders[0]
 images = find_images(data_root)
 print('Histopathology image count:', len(images))
 print('First image:', images[0])
 ```
 
-如果 Kaggle 给数据集的挂载目录不是 `data-final`，把 `data_root` 改成上面 `Input folders` 中对应的目录。`find_images` 只会选择 Histopathology 类；若目录不明，它会报错而不会混用其他五类。
+如果找到多个同名文件夹，请检查打印的路径并选择题目数据集下的那个。`find_images` 只会选择 Histopathology 类；若目录不明，它会报错而不会混用其他五类。
 
 ```python
 import subprocess
