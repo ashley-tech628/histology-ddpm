@@ -2,6 +2,8 @@
 
 Homework 3 implementation. The **only** training data source is the Histopathology class in the assigned [Kaggle dataset](https://www.kaggle.com/datasets/rushilprajapati/data-final), described in the handout as 5,179 files. The Kaggle dataset has six classes; the loader selects only paths within a `Histopathology` folder and refuses ambiguous multi-folder layouts. `download_data.py` downloads exactly `rushilprajapati/data-final` (the complete archive is about 2.5 GB). Data and outputs stay out of Git.
 
+For a Kaggle Notebook workflow, follow [KAGGLE_ZH.md](KAGGLE_ZH.md). The dataset is mounted directly there, so the download step is skipped.
+
 ## DataHub / JupyterLab
 
 These commands assume a Linux terminal in JupyterLab. Choose a GPU-enabled PyTorch server if your DataHub offers one. Your university may name the image differently. Check GPU availability with `python -c "import torch; print(torch.cuda.is_available())"`.
