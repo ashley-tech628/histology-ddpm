@@ -1,0 +1,70 @@
+% Compile from repository root: cd report && pdflatex report.tex
+% Download the current official NeurIPS style file into this folder first.
+\documentclass{article}
+\usepackage[preprint]{neurips_2026}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{url}
+\title{Unconditional DDPM Generation of Histopathology Images}
+\author{Your Name}
+\begin{document}
+\maketitle
+\IfFileExists{results.tex}{\input{results.tex}}{\errmessage{Run python report/make_results.py after the full experiment}}
+
+\begin{abstract}
+We train an unconditional denoising diffusion probabilistic model on the
+histopathology image collection specified in Homework 3. We report held-out
+noise-prediction loss, generated examples, and Inception Score (IS) and
+Fr\'echet Inception Distance (FID) on \EvalCount{} generated and real images.
+\end{abstract}
+
+\section{Method}
+The source is the Kaggle dataset \texttt{rushilprajapati/data-final}.
+The loader found \ImageCount{} images, converted each to RGB and resized it to
+$64\times64$ pixels. A seeded 90/10 split gave \TrainCount{} training and
+\ValCount{} held-out images. We train a compact U-Net with sinusoidal time
+embeddings to predict the Gaussian noise $\epsilon$ in
+$x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\epsilon$.
+The objective is $\mathbb E\|\epsilon_\theta(x_t,t)-\epsilon\|_2^2$.
+The schedule has 1,000 diffusion steps; AdamW uses a $2\times10^{-4}$
+learning rate. Training uses seed 42 and batch size 32. Generation uses
+50-step deterministic DDIM sampling.
+
+\section{Results}
+After \Epochs{} epochs, the final training and validation noise-prediction
+MSEs were \TrainLoss{} and \ValLoss{}, respectively (Figure~\ref{fig:loss}).
+This measures denoising accuracy, rather than perceptual image quality.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.72\linewidth]{../runs/histology/loss_curve.png}
+\caption{Training and held-out validation losses by epoch.}
+\label{fig:loss}
+\end{figure}
+
+Following the linked PyTorch-Ignite tutorial, we computed IS and FID from
+Inception-v3 features after PIL bilinear resizing to $299\times299$. FID
+compared \EvalCount{} generated images with the same number of held-out real
+images; IS used the generated images. FID was \FIDscore{} and IS was
+\ISscore{}. These estimates are sensitive to image count and preprocessing,
+so comparisons should use the same protocol.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.48\linewidth]{../runs/histology/samples_grid.png}
+\caption{Sixteen generated $64\times64$ histopathology samples.}
+\label{fig:samples}
+\end{figure}
+
+\section{Discussion}
+The model is unconditional and learns appearance rather than tissue labels.
+The low image resolution and modest evaluation sample size limit fine
+histological detail and the stability of FID/IS. Visual inspection of
+Figure~\ref{fig:samples} should accompany the numerical scores; these
+synthetic images are research outputs and do not support diagnosis.
+
+\begin{thebibliography}{2}
+\bibitem{ho2020} J. Ho, A. Jain, and P. Abbeel. Denoising diffusion probabilistic models. NeurIPS, 2020.
+\bibitem{ignite} PyTorch-Ignite. GAN evaluation using FID and IS. \url{https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/}.
+\end{thebibliography}
+\end{document}

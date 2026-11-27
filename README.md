@@ -1,0 +1,31 @@
+# Histopathology image generation with DDPM
+
+Homework 3 implementation. The **only** training data source is the assigned [Kaggle Histopathology collection](https://www.kaggle.com/datasets/rushilprajapati/data-final), described in the handout as 5,179 files. `download_data.py` downloads exactly `rushilprajapati/data-final`; the loader recursively finds image files, so Kaggle's directory nesting does not affect training. Data and outputs stay out of Git.
+
+## DataHub / JupyterLab
+
+These commands assume a Linux terminal in JupyterLab. Choose a GPU-enabled PyTorch server if your DataHub offers one. Your university may name the image differently. Check GPU availability with `python -c "import torch; print(torch.cuda.is_available())"`.
+
+```bash
+git clone https://github.com/OWNER/histology-ddpm.git
+cd histology-ddpm
+python -m pip install --user -r requirements.txt
+python -c "import torch, torchvision, ignite; print(torch.__version__, torchvision.__version__, torch.cuda.is_available())"
+python download_data.py
+python train.py --data data --out runs/histology --epochs 50 --batch-size 32
+python plot_losses.py
+python sample.py --checkpoint runs/histology/last.pt --count 512 --batch-size 16
+python evaluate.py --data data --generated runs/histology/generated --count 512
+python report/make_results.py
+```
+
+Replace `OWNER` with the actual GitHub owner after repository creation. If `torch` or `torchvision` is missing, install a **matching pair** according to the [official PyTorch selector](https://pytorch.org/get-started/locally/) for the DataHub CUDA version, then rerun the import check. If the public Kaggle download asks for credentials, authenticate with your own Kaggle account on DataHub (`kagglehub.login()` in a Python cell); never commit a Kaggle token. Training on CPU is possible but slow. On an out-of-memory GPU, lower `--batch-size` to 8. Checkpoint resume: `python train.py --data data --out runs/histology --epochs 50 --batch-size 32 --resume runs/histology/last.pt`.
+
+## Method and output
+
+- Unconditional 64×64 RGB U-Net predicts Gaussian noise using 1,000-step DDPM training with a linear beta schedule. AdamW, learning rate 2e-4, gradient clipping 1.0, seed 42.
+- Deterministic DDIM sampling with 50 steps; `sample.py` saves each image and `samples_grid.png`.
+- Seeded 90/10 train/validation split. `evaluate.py` compares generated images with the held-out real set using the assigned [PyTorch-Ignite IS/FID tutorial](https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/). Both image sets are resized with PIL bilinear interpolation to 299×299. Use the same 512 real and generated images by default. Scores from small sets are noisy; report the sample count.
+- `runs/histology/losses.csv`, `loss_curve.png`, `samples_grid.png`, and `metrics.json` provide the requested evidence for the report. `report/make_results.py` inserts measured values into `report/report.tex`; it refuses to create a results file until all figures and metrics exist. Download the [official NeurIPS 2026 LaTeX style](https://www.overleaf.com/latex/templates/formatting-instructions-for-neurips-2026/bjdwqfdkyftc) as `report/neurips_2026.sty`, replace `Your Name`, then run `cd report && pdflatex report.tex` twice. Check that the resulting PDF is two pages and shorten prose if your figures cause overflow.
+
+Before a full run, check the pipeline with `python train.py --data data --out runs/smoke --epochs 1 --batch-size 2 --max-batches 1 --workers 0`. A smoke-run metric is **not** the final result. Do not use `--max-batches` for the report.
