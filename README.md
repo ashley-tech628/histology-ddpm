@@ -6,8 +6,11 @@ Homework 3 implementation. The **only** training data source is the Histopatholo
 
 These commands assume a Linux terminal in JupyterLab. Choose a GPU-enabled PyTorch server if your DataHub offers one. Your university may name the image differently. Check GPU availability with `python -c "import torch; print(torch.cuda.is_available())"`.
 
+The repository is private. Authenticate on DataHub with your own GitHub account before cloning:
+
 ```bash
-git clone https://github.com/OWNER/histology-ddpm.git
+gh auth login --hostname github.com --web
+gh repo clone ashley-tech628/histology-ddpm
 cd histology-ddpm
 python -m pip install --user -r requirements.txt
 python -c "import torch, torchvision, ignite; print(torch.__version__, torchvision.__version__, torch.cuda.is_available())"
@@ -19,7 +22,7 @@ python evaluate.py --data data --generated runs/histology/generated --count 512
 python report/make_results.py
 ```
 
-Replace `OWNER` with the actual GitHub owner after repository creation. If `torch` or `torchvision` is missing, install a **matching pair** according to the [official PyTorch selector](https://pytorch.org/get-started/locally/) for the DataHub CUDA version, then rerun the import check. If the public Kaggle download asks for credentials, authenticate with your own Kaggle account on DataHub (`kagglehub.login()` in a Python cell); never commit a Kaggle token. Training on CPU is possible but slow. On an out-of-memory GPU, lower `--batch-size` to 8. Checkpoint resume: `python train.py --data data --out runs/histology --epochs 50 --batch-size 32 --resume runs/histology/last.pt`.
+If `gh` is unavailable on DataHub, download this private repository as a ZIP from GitHub while signed in, upload it through JupyterLab, and extract it. If `torch` or `torchvision` is missing, install a **matching pair** according to the [official PyTorch selector](https://pytorch.org/get-started/locally/) for the DataHub CUDA version, then rerun the import check. If the Kaggle download asks for credentials, authenticate with your own Kaggle account on DataHub (`kagglehub.login()` in a Python cell); never commit a Kaggle token. Training on CPU is possible but slow. On an out-of-memory GPU, lower `--batch-size` to 8. Checkpoint resume: `python train.py --data data --out runs/histology --epochs 50 --batch-size 32 --resume runs/histology/last.pt`.
 
 ## Method and output
 
