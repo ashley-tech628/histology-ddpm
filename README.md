@@ -4,6 +4,8 @@ Homework 3 implementation. The **only** training data source is the Histopatholo
 
 For a Kaggle Notebook workflow, follow [KAGGLE_ZH.md](KAGGLE_ZH.md). The dataset is mounted directly there, so the download step is skipped.
 
+For an optional checkpoint-preserving EMA fine-tuning experiment, see [IMPROVE_ZH.md](IMPROVE_ZH.md).
+
 ## DataHub / JupyterLab
 
 These commands assume a Linux terminal in JupyterLab. Choose a GPU-enabled PyTorch server if your DataHub offers one. Your university may name the image differently. Check GPU availability with `python -c "import torch; print(torch.cuda.is_available())"`.
