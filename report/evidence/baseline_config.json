@@ -1,0 +1,19 @@
+{
+  "data": "/kaggle/input/datasets/rushilprajapati/data-final/data/Histopathology",
+  "download": false,
+  "out": "runs/histology",
+  "epochs": 50,
+  "batch_size": 16,
+  "learning_rate": 0.0002,
+  "base_channels": 64,
+  "diffusion_steps": 1000,
+  "workers": 2,
+  "seed": 42,
+  "resume": null,
+  "max_batches": null,
+  "dataset_slug": "rushilprajapati/data-final",
+  "image_count": 5179,
+  "train_count": 4661,
+  "val_count": 518,
+  "device": "cuda"
+}

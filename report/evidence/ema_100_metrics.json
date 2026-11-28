@@ -1,0 +1,10 @@
+{
+  "fid": 0.05069182465847648,
+  "is": 1.6669040985243209,
+  "real_count": 512,
+  "generated_count": 512,
+  "real_split": "seeded held-out 10%",
+  "seed": 42,
+  "resize": "PIL bilinear to 299x299; RGB [0,1]",
+  "metric_library": "pytorch-ignite"
+}

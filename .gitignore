@@ -4,3 +4,6 @@ runs/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+report/*.log
+report/*.aux
+report/*.synctex.gz

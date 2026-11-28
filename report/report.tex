@@ -1,71 +1,110 @@
-% Compile from repository root: cd report && pdflatex report.tex
-% Download the current official NeurIPS style file into this folder first.
 \documentclass{article}
-\usepackage[preprint]{neurips_2026}
+\usepackage[preprint,nonatbib]{neurips_2026}
+\usepackage[T1]{fontenc}
 \usepackage{graphicx}
 \usepackage{amsmath}
+\usepackage{booktabs}
 \usepackage{url}
-\title{Unconditional DDPM Generation of Histopathology Images}
-\author{Your Name}
+
+\title{Unconditional Diffusion for Histopathology Image Generation}
+\author{Xinying Liu}
+
 \begin{document}
 \maketitle
-\IfFileExists{results.tex}{\input{results.tex}}{\errmessage{Run python report/make_results.py after the full experiment}}
 
 \begin{abstract}
-We train an unconditional denoising diffusion probabilistic model on the
-histopathology image collection specified in Homework 3. We report held-out
-noise-prediction loss, generated examples, and Inception Score (IS) and
-Fr\'echet Inception Distance (FID) on \EvalCount{} generated and real images.
+We implement a denoising diffusion model for the 5,179 histopathology images
+specified in Homework 3. A compact U-Net is trained from scratch for 50 epochs
+and fine-tuned for 15 more epochs with exponential moving average (EMA)
+weights. Using 100-step deterministic sampling, the EMA model obtains an
+Inception Score (IS) of 1.667 and a PyTorch-Ignite Fr\'echet Inception Distance
+(FID) of 0.0507 on 512 generated and 512 held-out real images. We report loss
+curves, sampling comparisons, and generated examples.
 \end{abstract}
 
-\section{Method}
-The source is the Kaggle dataset \texttt{rushilprajapati/data-final}.
-The loader found \ImageCount{} images, converted each to RGB and resized it to
-$64\times64$ pixels. A seeded 90/10 split gave \TrainCount{} training and
-\ValCount{} held-out images. We train a compact U-Net with sinusoidal time
-embeddings to predict the Gaussian noise $\epsilon$ in
-$x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\epsilon$.
-The objective is $\mathbb E\|\epsilon_\theta(x_t,t)-\epsilon\|_2^2$.
-The schedule has 1,000 diffusion steps; AdamW uses a $2\times10^{-4}$
-learning rate. Training uses seed 42 and batch size 32. Generation uses
-50-step deterministic DDIM sampling.
+\section{Data and method}
+We use only the \texttt{Histopathology} directory of the assigned Kaggle
+dataset \texttt{rushilprajapati/data-final}. The loader finds 5,179 images,
+converts them to RGB, resizes them to $64\times64$, and scales pixels to
+$[-1,1]$. A seed-42 split gives 4,661 training and 518 held-out images
+(90/10); the held-out set is never used for parameter updates. Our
+unconditional U-Net has residual blocks, sinusoidal time embeddings, and
+bottleneck attention. It predicts the noise added to a clean image at a
+random diffusion step~\cite{ho2020}:
+\begin{equation}
+  x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\epsilon,
+  \qquad
+  \mathcal{L}=\mathrm{E}_{x_0,t,\epsilon}
+  \left\|\epsilon_\theta(x_t,t)-\epsilon\right\|_2^2.
+\end{equation}
+We use 1,000 forward diffusion steps with a linear beta schedule. The first
+50 epochs use AdamW, learning rate $2\times10^{-4}$, batch size 16, and
+gradient clipping at norm 1. We then continue from the epoch-50 checkpoint
+to epoch 65 with learning rate $5\times10^{-5}$ and batch size 16, updating
+EMA weights after each optimizer step with decay 0.999. Generation uses
+deterministic DDIM sampling~\cite{song2021} with either 50 or 100 steps.
 
-\section{Results}
-After \Epochs{} epochs, the final training and validation noise-prediction
-MSEs were \TrainLoss{} and \ValLoss{}, respectively (Figure~\ref{fig:loss}).
-This measures denoising accuracy, rather than perceptual image quality.
+\section{Experiments and results}
+Figure~\ref{fig:overview} (left) shows the recorded noise-prediction losses. At epoch 50,
+training MSE is 0.03202 and validation MSE is 0.03692. During EMA
+fine-tuning, fixed-noise EMA validation MSE decreases from 0.03482 at epoch
+51 to 0.03397 at epoch 65. The two validation curves use different sampled
+noise, so their absolute levels should not be treated as a controlled
+before/after comparison. Loss measures denoising accuracy rather than image
+realism.
 
-\begin{figure}[h]
-\centering
-\includegraphics[width=.72\linewidth]{../runs/histology/loss_curve.png}
-\caption{Training and held-out validation losses by epoch.}
-\label{fig:loss}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=.64\linewidth]{figures/loss_curves.png}\hfill
+  \includegraphics[width=.32\linewidth]{figures/ema_samples_grid.png}
+  \caption{Left: training and validation noise-prediction MSE. Fine-tuning
+  validation uses fixed noise and EMA weights, unlike the first 50 epochs.
+  Right: sixteen uncurated samples from the epoch-65 EMA model using 100-step
+  DDIM sampling.}
+  \label{fig:overview}
 \end{figure}
 
-Following the linked PyTorch-Ignite tutorial, we computed IS and FID from
-Inception-v3 features after PIL bilinear resizing to $299\times299$. FID
-compared \EvalCount{} generated images with the same number of held-out real
-images; IS used the generated images. FID was \FIDscore{} and IS was
-\ISscore{}. Ignite's default FID uses 1,000-dimensional Inception logits;
-these estimates are sensitive to image count and preprocessing,
-so comparisons should use the same protocol.
+For evaluation, 512 generated images are compared with 512 images from the
+seeded held-out split. Both are RGB, rescaled to $[0,1]$, and resized by PIL
+bilinear interpolation to $299\times299$ before Inception-v3 evaluation,
+following the assigned PyTorch-Ignite procedure~\cite{ignite}. Table~\ref{tab:metrics}
+separates the effects of sampling steps and EMA fine-tuning. With 100 steps,
+EMA lowers FID from 0.0682 to 0.0507 and raises IS from 1.6130 to 1.6669
+relative to the raw epoch-50 model. The 50-step baseline has the highest IS,
+so the metrics do not give a unanimous ranking across all three settings.
 
-\begin{figure}[h]
-\centering
-\includegraphics[width=.48\linewidth]{../runs/histology/samples_grid.png}
-\caption{Sixteen generated $64\times64$ histopathology samples.}
-\label{fig:samples}
-\end{figure}
+\begin{table}[h]
+  \centering
+  \small
+  \caption{Results using 512 generated and 512 held-out real images. Lower
+  FID and higher IS are preferred within this evaluation protocol.}
+  \label{tab:metrics}
+  \begin{tabular}{lrrr}
+    \toprule
+    Model & DDIM steps & Ignite FID $\downarrow$ & IS $\uparrow$ \\
+    \midrule
+    Epoch 50, raw weights & 50  & 0.0851 & 1.7645 \\
+    Epoch 50, raw weights & 100 & 0.0682 & 1.6130 \\
+    Epoch 65, EMA weights & 100 & \textbf{0.0507} & 1.6669 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \section{Discussion}
-The model is unconditional and learns appearance rather than tissue labels.
-The low image resolution and modest evaluation sample size limit fine
-histological detail and the stability of FID/IS. Visual inspection of
-Figure~\ref{fig:samples} should accompany the numerical scores; these
-synthetic images are research outputs and do not support diagnosis.
+The $64\times64$ samples in Figure~\ref{fig:overview} (right) reproduce broad pink-purple tissue
+texture and dark nuclear patterns, although some regions lack sharp
+histological structure. The small held-out evaluation set makes FID and IS
+estimates noisy; we did not estimate uncertainty over multiple sampling
+seeds. Ignite's default FID uses 1,000-dimensional Inception logits, so these
+values should not be compared directly with standard 2,048-feature FID
+numbers. ImageNet Inception predictions also have limited semantic meaning
+for histopathology. The generated images are research examples, not
+diagnostic material.
 
-\begin{thebibliography}{2}
-\bibitem{ho2020} J. Ho, A. Jain, and P. Abbeel. Denoising diffusion probabilistic models. NeurIPS, 2020.
+\begin{thebibliography}{3}
+\bibitem{ho2020} J. Ho, A. Jain, and P. Abbeel. Denoising diffusion probabilistic models. \emph{NeurIPS}, 2020.
+\bibitem{song2021} J. Song, C. Meng, and S. Ermon. Denoising diffusion implicit models. \emph{ICLR}, 2021.
 \bibitem{ignite} PyTorch-Ignite. GAN evaluation using FID and IS. \url{https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/}.
 \end{thebibliography}
+
 \end{document}
