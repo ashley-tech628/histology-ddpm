@@ -28,7 +28,7 @@ the objective, sampling, evaluation protocol, loss curves, and samples.
 
 \section{Dataset and experimental design}
 We use only the Histopathology directory of the assigned Kaggle dataset
-(owner \texttt{rushilprajapati}, slug \texttt{data-final}): exactly 5,179 images. RGB images
+(owner \texttt{rushilprajapati}, slug \texttt{data-final})~\cite{dataset}: exactly 5,179 images. RGB images
 are bicubic-resized to $64\times64$ and mapped to $[-1,1]$. A seed-42 random
 90/10 split gives 4,661 training and 518 held-out images. The same held-out
 indices are used throughout; they never enter gradient updates. The model is
@@ -59,7 +59,7 @@ A zero-initialized final convolution predicts three noise channels.
 Epochs 1--50 use AdamW, batch size 16, learning rate $2\times10^{-4}$, and
 gradient-norm clipping at 1. We continue from epoch 50 to 65 at
 $5\times10^{-5}$, updating $\theta_{\rm EMA}\leftarrow
-0.999\theta_{\rm EMA}+0.001\theta$ after each step. EMA initializes from
+0.999\theta_{\rm EMA}+0.001\theta$ after each step~\cite{karras2024}. EMA initializes from
 the epoch-50 raw weights; both raw and EMA checkpoints are saved.
 
 \section{Sampling and evaluation}
@@ -80,7 +80,7 @@ Each setting scores 512 generated images against the first 512 of the fixed
 518-image hold-out, with the same seed and evaluator. RGB images are PIL
 bilinear-resized to $299\times299$ and mapped to $[0,1]$. PyTorch-Ignite
 computes IS on generated images and FID against real images~\cite{ignite}.
-With Inception class probabilities $p(y\mid x)$ and marginal $p(y)$,
+With Inception class probabilities $p(y\mid x)$ and marginal $p(y)$~\cite{salimans2016},
 \begin{equation}
   \mathrm{IS}=\exp\!\left[\mathrm E_x D_{\rm KL}
   (p(y\mid x)\|p(y))\right],\quad
@@ -140,24 +140,26 @@ therefore be useful when generation time is less important than matching the
 held-out feature distribution.
 
 \paragraph{Limitations.}
-The 512-image metrics have sampling variability; we did not repeat seeds or
-estimate confidence intervals. In fact, 512 observations in a 1,000-logit
-feature space yield sample covariance matrices of rank at most 511. This
-underscores why the small absolute Ignite FID should not be read as a
-calibrated claim of near-perfect realism. IS uses only generated images and
-ImageNet classes, which are not pathology categories; it may miss medically
-relevant structure. Resolution limits cellular detail, and visual similarity
-does not establish pathological validity. These research images are not
-diagnostic. Future evaluation should use larger samples, pathology-specific
-features, and blinded expert review.
+The 512-image metrics have finite-sample bias~\cite{chong2020}; we did not
+repeat seeds or estimate confidence intervals. With 512 observations and
+1,000 logits, sample covariance rank is at most 511, limiting absolute FID
+interpretation. IS uses ImageNet classes rather than pathology categories.
+Low resolution also limits cellular detail; visual similarity does not
+establish pathological validity. These research images are not diagnostic.
+Larger samples, pathology-specific features, and blinded expert review would
+strengthen evaluation.
 
 \clearpage
-\begin{thebibliography}{5}
+\begin{thebibliography}{9}
 \raggedright
+\bibitem{dataset} R. Prajapati. Scientific Image Classification Dataset. Kaggle. \url{https://www.kaggle.com/datasets/rushilprajapati/data-final}.
 \bibitem{ho2020} J. Ho, A. Jain, and P. Abbeel. Denoising diffusion probabilistic models. \emph{NeurIPS}, 2020. \url{https://proceedings.neurips.cc/paper/2020/hash/4c5bcfec8584af0d967f1ab10179ca4b-Abstract.html}.
 \bibitem{song2021} J. Song, C. Meng, and S. Ermon. Denoising diffusion implicit models. \emph{ICLR}, 2021. \url{https://arxiv.org/abs/2010.02502}.
+\bibitem{karras2024} T. Karras, M. Aittala, J. Lehtinen, J. Hellsten, T. Aila, and S. Laine. Analyzing and improving the training dynamics of diffusion models. \emph{CVPR}, 2024. \url{https://openaccess.thecvf.com/content/CVPR2024/papers/Karras_Analyzing_and_Improving_the_Training_Dynamics_of_Diffusion_Models_CVPR_2024_paper.pdf}.
+\bibitem{salimans2016} T. Salimans, I. Goodfellow, W. Zaremba, V. Cheung, A. Radford, and X. Chen. Improved techniques for training GANs. \emph{NeurIPS}, 2016. \url{https://proceedings.neurips.cc/paper/2016/hash/8a3363abe792db2d8761d6403605aeb7-Abstract.html}.
 \bibitem{heusel2017} M. Heusel, H. Ramsauer, T. Unterthiner, B. Nessler, and S. Hochreiter. GANs trained by a two time-scale update rule converge to a local Nash equilibrium. \emph{NeurIPS}, 2017. \url{https://proceedings.neurips.cc/paper/2017/hash/8a1d694707eb0fefe65871369074926d-Abstract.html}.
 \bibitem{ignite} PyTorch-Ignite. GAN evaluation using FID and IS. \url{https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/}.
 \bibitem{ignitedocs} PyTorch-Ignite. FID API documentation. \url{https://docs.pytorch.org/ignite/generated/ignite.metrics.FID.html}.
+\bibitem{chong2020} M. J. Chong and D. Forsyth. Effectively unbiased FID and Inception Score and where to find them. \emph{CVPR}, 2020. \url{https://openaccess.thecvf.com/content_CVPR_2020/papers/Chong_Effectively_Unbiased_FID_and_Inception_Score_and_Where_to_Find_CVPR_2020_paper.pdf}.
 \end{thebibliography}
 \end{document}
