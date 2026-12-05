@@ -61,7 +61,6 @@ run('train.py', '--data', data_root, '--out', 'runs/histology',
 run('plot_losses.py')
 run('sample.py', '--count', 512, '--batch-size', 8)
 run('evaluate.py', '--data', data_root, '--count', 512, '--batch-size', 8)
-run('report/make_results.py')
 ```
 
 若显存不足，把训练 `--batch-size` 改为 8、采样改为 4。训练中断时，在原 `train.py` 调用末尾加上 `--resume runs/histology/last.pt`，`--epochs` 保持最终目标轮数。Kaggle 的单次运行有时间限制；若无法在一次版本运行内完成，先保存/下载 `last.pt`，下次从该检查点继续。不要把 `--max-batches` 用于正式报告。
@@ -75,4 +74,4 @@ display(Image(filename='runs/histology/samples_grid.png'))
 print(json.loads(Path('runs/histology/metrics.json').read_text()))
 ```
 
-结果保存在 `/kaggle/working/histology-ddpm/runs/histology/`。用 **Save Version → Save & Run All** 可从头运行并保存该版本输出；确认整个流程在 Kaggle 的单次运行时间内完成。也可以在结果生成后从右侧 **Output** 下载 `last.pt`、两张 PNG、`metrics.json` 和 `losses.csv`。报告源码是 `report/report.tex`；将 `report/results.tex`、样本图和损失曲线一起带到本机或 Overleaf 编译，检查 PDF 恰好两页。
+以上单元复现 50 轮基线。若要继续到报告中的 EMA 实验，按 [IMPROVE_ZH.md](IMPROVE_ZH.md) 使用 `finetune_ema.py`，并以 100 步 DDIM 重新采样和评估。基线结果保存在 `/kaggle/working/histology-ddpm/runs/histology/`；EMA 结果保存在 `runs/histology_ema/`。请下载检查点、损失 CSV、指标 JSON 和样本图，避免会话结束后丢失。已完成的报告源码、样式文件和图位于 `report/`；编译步骤见 [report/README_ZH.md](report/README_ZH.md)。报告正文两页，参考文献在第三页。

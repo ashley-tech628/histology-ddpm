@@ -1,37 +1,75 @@
-# Histopathology image generation with DDPM
+# Histopathology Image Generation with DDPM
 
-Homework 3 implementation. The **only** training data source is the Histopathology class in the assigned [Kaggle dataset](https://www.kaggle.com/datasets/rushilprajapati/data-final), described in the handout as 5,179 files. The Kaggle dataset has six classes; the loader selects only paths within a `Histopathology` folder and refuses ambiguous multi-folder layouts. `download_data.py` downloads exactly `rushilprajapati/data-final` (the complete archive is about 2.5 GB). Data and outputs stay out of Git.
+An unconditional denoising diffusion model trained on the **Histopathology** class of the [dataset specified in Homework 3](https://www.kaggle.com/datasets/rushilprajapati/data-final). The project includes the training and sampling implementation, measured experiment logs, generated examples, and a NeurIPS-format [report (PDF)](report/report.pdf) with [LaTeX source](report/report.tex).
 
-For a Kaggle Notebook workflow, follow [KAGGLE_ZH.md](KAGGLE_ZH.md). The dataset is mounted directly there, so the download step is skipped.
+## Results
 
-For an optional checkpoint-preserving EMA fine-tuning experiment, see [IMPROVE_ZH.md](IMPROVE_ZH.md).
+All rows use **512 generated images** and the same **512 held-out real images**. Images are resized to 299 × 299 with PIL bilinear interpolation before evaluation with PyTorch-Ignite's Inception-v3 metrics.
 
-## DataHub / JupyterLab
+| Checkpoint | DDIM steps | Ignite FID ↓ | IS ↑ | Recorded metrics |
+| --- | ---: | ---: | ---: | --- |
+| Epoch 50, raw weights | 50 | 0.0851 | **1.7645** | [JSON](report/evidence/baseline_50_metrics.json) |
+| Epoch 50, raw weights | 100 | 0.0682 | 1.6130 | [JSON](report/evidence/baseline_100_metrics.json) |
+| Epoch 65, EMA weights | 100 | **0.0507** | 1.6669 | [JSON](report/evidence/ema_100_metrics.json) |
 
-These commands assume a Linux terminal in JupyterLab. Choose a GPU-enabled PyTorch server if your DataHub offers one. Your university may name the image differently. Check GPU availability with `python -c "import torch; print(torch.cuda.is_available())"`.
+At a fixed 100 sampling steps, the EMA checkpoint reduces FID by **25.6%** and raises IS by **3.3%** relative to the epoch-50 checkpoint. The 50-step baseline has the highest IS, so the metrics do not rank all three settings identically. The 100-step baseline result was transcribed from the Kaggle notebook output; the other metric JSON files, logs, and figure assets came from the saved experiment bundle.
 
-The repository is private. Authenticate on DataHub with your own GitHub account before cloning:
+![Training and validation loss curves for the 50-epoch baseline and 15-epoch EMA fine-tune](report/figures/loss_curves.png)
 
-```bash
-gh auth login --hostname github.com --web
-gh repo clone ashley-tech628/histology-ddpm
-cd histology-ddpm
-python -m pip install --user -r requirements.txt
-python -c "import torch, torchvision, ignite; print(torch.__version__, torchvision.__version__, torch.cuda.is_available())"
-python download_data.py
-python train.py --data data --out runs/histology --epochs 50 --batch-size 32
-python plot_losses.py
-python sample.py --checkpoint runs/histology/last.pt --count 512 --batch-size 16
-python evaluate.py --data data --generated runs/histology/generated --count 512
-```
+*Noise-prediction MSE. The EMA phase evaluates averaged weights with fixed validation noise; the baseline uses raw weights and newly sampled validation noise. Their absolute loss levels are not a controlled before-and-after comparison.*
 
-If `gh` is unavailable on DataHub, download this private repository as a ZIP from GitHub while signed in, upload it through JupyterLab, and extract it. If `torch` or `torchvision` is missing, install a **matching pair** according to the [official PyTorch selector](https://pytorch.org/get-started/locally/) for the DataHub CUDA version, then rerun the import check. If the Kaggle download asks for credentials, authenticate with your own Kaggle account on DataHub (`kagglehub.login()` in a Python cell); never commit a Kaggle token. Training on CPU is possible but slow. On an out-of-memory GPU, lower `--batch-size` to 8. Checkpoint resume: `python train.py --data data --out runs/histology --epochs 50 --batch-size 32 --resume runs/histology/last.pt`.
+![Sixteen uncurated 64-by-64 histopathology samples from the epoch-65 EMA checkpoint](report/figures/ema_samples_grid.png)
 
-## Method and output
+*The first 16 generated images from the EMA checkpoint, sampled with 100 deterministic DDIM steps. No samples were selected by visual quality.*
 
-- Unconditional 64×64 RGB U-Net predicts Gaussian noise using 1,000-step DDPM training with a linear beta schedule. AdamW, learning rate 2e-4, gradient clipping 1.0, seed 42.
-- Deterministic DDIM sampling with 50 steps; `sample.py` saves each image and `samples_grid.png`.
-- Seeded 90/10 train/validation split. `evaluate.py` compares generated images with the held-out real set using the assigned [PyTorch-Ignite IS/FID tutorial](https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/). Both image sets are resized with PIL bilinear interpolation to 299×299. Use the same 512 real and generated images by default. Ignite's default FID uses 1,000-dimensional Inception logits, so its values are not directly comparable to the common 2,048-dimensional FID implementation. Scores from small sets are noisy; report the sample count.
-- The completed LaTeX report is `report/report.tex`: two full pages of body, with references alone on page three. Its measured logs, metrics, and figures are in `report/evidence/` and `report/figures/`. The repository includes the [official NeurIPS 2026 style file](https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip). Run `cd report && pdflatex report.tex` twice, or upload the report folder to Overleaf. The report source records the 50-epoch baseline and 65-epoch EMA run from the Kaggle experiment. The baseline 100-step metrics were copied from the notebook output shared in chat and are labeled as such in the evidence file.
+## Experimental protocol
 
-Before a full run, check the pipeline with `python train.py --data data --out runs/smoke --epochs 1 --batch-size 2 --max-batches 1 --workers 0`. A smoke-run metric is **not** the final result. Do not use `--max-batches` for the report.
+| Component | Configuration |
+| --- | --- |
+| Data | Only `Histopathology` from `rushilprajapati/data-final`; 5,179 RGB images |
+| Split | Seed 42; 4,661 train / 518 held-out (90/10) |
+| Preprocessing | Bicubic resize to 64 × 64, then map pixels to [-1, 1] |
+| Denoiser | Three-resolution U-Net; widths 64/128/256; residual blocks, sinusoidal time embeddings, 4-head bottleneck attention |
+| Forward process | 1,000 steps; linear β from 0.0001 to 0.02 |
+| Base training | AdamW, 50 epochs, batch size 16, learning rate 2 × 10⁻⁴, gradient clipping at norm 1 |
+| Fine-tuning | Epochs 51–65 from the base checkpoint, batch size 16, learning rate 5 × 10⁻⁵, EMA decay 0.999 |
+| Generation | Deterministic DDIM, 50 or 100 steps; 64 × 64 RGB output |
+
+The forward marginal allows a uniformly sampled timestep to be trained in one network call:
+
+$$x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\epsilon,\qquad
+\epsilon\sim\mathcal N(0,I),\qquad
+\mathcal L=\mathbb E\|\epsilon_\theta(x_t,t)-\epsilon\|_2^2.$$
+
+The U-Net predicts added noise, not a pathology label. Its three strided convolutions reduce the spatial grid from 64 × 64 to 8 × 8; skip connections and nearest-neighbor upsampling restore resolution. During fine-tuning, EMA parameters are updated after every optimizer step:
+
+$$\theta_{\mathrm{EMA}}\leftarrow 0.999\,\theta_{\mathrm{EMA}}+0.001\,\theta.$$
+
+Sampling estimates the clean image from the noise prediction, clips it to [-1, 1], then applies the deterministic DDIM update at the previous selected timestep. This lets the 50- and 100-step experiments use the same trained weights. See [`ddpm/diffusion.py`](ddpm/diffusion.py) and the [full report](report/report.pdf) for the exact update and experimental analysis.
+
+## How to reproduce
+
+The [Kaggle Notebook guide](KAGGLE_ZH.md) explains how to attach the assignment dataset and this repository as inputs, select a GPU, and run the pipeline. The code expects a path to the **Histopathology class directory**; it does not train on the other classes in the Kaggle collection. The experiment stages are:
+
+1. `train.py` — train the 50-epoch DDPM and save `last.pt` and `losses.csv`.
+2. `finetune_ema.py` — continue to epoch 65 with EMA, saving `ema.pt` and `ema_losses.csv`.
+3. `sample.py` — generate 512 images with `--sample-steps 100` from `ema.pt`.
+4. `evaluate.py` — compute IS and FID against 512 held-out images; `plot_losses.py` produces the baseline loss figure.
+
+Python dependencies are listed in [`requirements.txt`](requirements.txt); install a compatible PyTorch/torchvision pair for the GPU runtime. The dataset and model checkpoints are excluded from Git. The compact [evidence folder](report/evidence/) contains the recorded config, CSV losses, and JSON metrics used for the report.
+
+## Metric interpretation and limitations
+
+The assignment's [PyTorch-Ignite evaluation procedure](https://pytorch-ignite.ai/blog/gan-evaluation-with-fid-and-is/) uses an ImageNet-trained Inception-v3 model. [Ignite's default FID](https://docs.pytorch.org/ignite/generated/ignite.metrics.FID.html) uses **1,000-dimensional output logits**, so these values must not be compared directly with the common 2,048-feature FID. With 512 images, the sample covariance in that feature space has rank at most 511, and one run does not establish a confidence interval. IS uses only generated images and ImageNet categories, which may not reflect medically meaningful morphology. The 64 × 64 samples are research outputs and are not suitable for diagnosis.
+
+## Repository map
+
+| Path | Purpose |
+| --- | --- |
+| [`ddpm/`](ddpm/) | Dataset selection, U-Net, forward diffusion, and DDIM sampler |
+| [`train.py`](train.py), [`finetune_ema.py`](finetune_ema.py) | Base training and checkpoint-preserving EMA fine-tuning |
+| [`sample.py`](sample.py), [`evaluate.py`](evaluate.py) | Generate images and compute Ignite FID/IS |
+| [`report/`](report/) | Final PDF, LaTeX source, figures, and measured evidence |
+| [`KAGGLE_ZH.md`](KAGGLE_ZH.md) | Step-by-step Kaggle Notebook instructions (Chinese) |
+
+The implementation follows the DDPM formulation of [Ho et al. (2020)](https://proceedings.neurips.cc/paper/2020/hash/4c5bcfec8584af0d967f1ab10179ca4b-Abstract.html) and the deterministic DDIM sampler of [Song et al. (2021)](https://arxiv.org/abs/2010.02502).
